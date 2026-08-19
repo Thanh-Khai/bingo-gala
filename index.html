@@ -100,6 +100,24 @@
     font-size:80px;
     line-height:1;
   }
+  .current-number.spinning{
+    animation: shake 0.1s infinite;
+    box-shadow:0 0 0 8px rgba(255,95,162,0.25), 0 20px 60px rgba(0,0,0,0.4);
+  }
+  .current-number.landed{
+    animation: pop 0.5s ease;
+  }
+  @keyframes shake{
+    0%{transform:scale(1) rotate(0deg);}
+    50%{transform:scale(1.015) rotate(0.6deg);}
+    100%{transform:scale(1) rotate(-0.6deg);}
+  }
+  @keyframes pop{
+    0%{transform:scale(1);}
+    30%{transform:scale(1.25); box-shadow:0 0 40px 20px rgba(244,197,66,0.5);}
+    60%{transform:scale(0.95);}
+    100%{transform:scale(1);}
+  }
   .draw-btn{
     background:linear-gradient(90deg,var(--pink),#ff8fc2);
     border:none;
@@ -327,6 +345,40 @@ tabBtns.forEach(btn=>{
   });
 });
 
+// ---------- Sound effects (Web Audio API, không cần file âm thanh) ----------
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const actx = new AudioCtx();
+
+function playTick(){
+  const t = actx.currentTime;
+  const osc = actx.createOscillator();
+  const gain = actx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(700, t);
+  gain.gain.setValueAtTime(0.06, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+  osc.connect(gain).connect(actx.destination);
+  osc.start(t);
+  osc.stop(t + 0.06);
+}
+
+function playLanded(){
+  const t = actx.currentTime;
+  // hợp âm chuông ngắn, vui tai
+  [880, 1108, 1318].forEach((freq, i)=>{
+    const osc = actx.createOscillator();
+    const gain = actx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.12, t + 0.02 + i*0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6 + i*0.03);
+    osc.connect(gain).connect(actx.destination);
+    osc.start(t + i*0.03);
+    osc.stop(t + 0.7 + i*0.03);
+  });
+}
+
 // ---------- Caller board ----------
 const letters = ['B','I','N','G','O'];
 const board = document.getElementById('board');
@@ -367,15 +419,53 @@ document.getElementById('drawBtn').addEventListener('click', ()=>{
     document.getElementById('drawBtn').disabled = true;
     return;
   }
+  const drawBtn = document.getElementById('drawBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  drawBtn.disabled = true;
+  resetBtn.disabled = true;
+  if(actx.state === 'suspended') actx.resume();
+
   const idx = Math.floor(Math.random()*remaining.length);
-  const n = remaining.splice(idx,1)[0];
-  called.push(n);
-  const cell = document.getElementById('cell-'+n);
-  if(cell) cell.classList.add('called');
-  document.getElementById('currentNumber').innerHTML =
-    '<div class="letter">'+letterForNumber(n)+'</div><div class="num">'+n+'</div>';
-  document.getElementById('historyText').textContent = 'Đã quay: '+called.length+' / 75 số  ・  Gần nhất: '+called.slice(-8).map(x=>letterForNumber(x)+x).join(', ');
-  if(remaining.length===0){ document.getElementById('drawBtn').disabled = true; }
+  const n = remaining[idx]; // chốt số trước, nhưng chưa công bố
+
+  const numEl = document.getElementById('currentNumber');
+  numEl.classList.add('spinning');
+
+  let ticks = 0;
+  const totalTicks = 15; // số lần nhảy số trước khi dừng
+  let delay = 55; // tốc độ ban đầu (ms), tăng dần để tổng ~2.5s
+
+  function tick(){
+    // số ngẫu nhiên "giả" để tạo hiệu ứng quay, ưu tiên rơi vào các số còn lại
+    const fakePool = remaining.length ? remaining : Array.from({length:75},(_,i)=>i+1);
+    const fakeN = fakePool[Math.floor(Math.random()*fakePool.length)];
+    numEl.innerHTML = '<div class="letter">'+letterForNumber(fakeN)+'</div><div class="num">'+fakeN+'</div>';
+    playTick();
+
+    ticks++;
+    if(ticks < totalTicks){
+      // chậm dần lại về cuối để tạo cảm giác hồi hộp
+      delay = delay * 1.145;
+      setTimeout(tick, delay);
+    } else {
+      // chốt số thật
+      remaining.splice(idx,1);
+      called.push(n);
+      const cell = document.getElementById('cell-'+n);
+      if(cell) cell.classList.add('called');
+      numEl.classList.remove('spinning');
+      numEl.classList.add('landed');
+      numEl.innerHTML = '<div class="letter">'+letterForNumber(n)+'</div><div class="num">'+n+'</div>';
+      playLanded();
+      setTimeout(()=>numEl.classList.remove('landed'), 500);
+
+      document.getElementById('historyText').textContent = 'Đã quay: '+called.length+' / 75 số  ・  Gần nhất: '+called.slice(-8).map(x=>letterForNumber(x)+x).join(', ');
+
+      drawBtn.disabled = remaining.length===0;
+      resetBtn.disabled = false;
+    }
+  }
+  tick();
 });
 
 document.getElementById('resetBtn').addEventListener('click', resetGame);
