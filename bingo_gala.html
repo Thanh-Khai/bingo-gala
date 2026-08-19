@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>BINGO - Gala Dinner</title>
+<style>
+  :root{
+    --bg-deep: #1a1140;
+    --bg-mid: #2d1b5e;
+    --gold: #f4c542;
+    --gold-soft: #ffe9a8;
+    --pink: #ff5fa2;
+    --cyan: #4dd8e8;
+    --card-bg: #fdf8ec;
+    --ink: #241a4a;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Hiragino Sans','Noto Sans JP','Noto Sans',system-ui,sans-serif;
+    background:
+      radial-gradient(circle at 20% 10%, rgba(255,95,162,0.35), transparent 45%),
+      radial-gradient(circle at 85% 20%, rgba(77,216,232,0.3), transparent 40%),
+      linear-gradient(160deg, var(--bg-deep), var(--bg-mid));
+    min-height:100vh;
+    color:#fff;
+    padding:24px 16px 60px;
+  }
+  h1{
+    text-align:center;
+    font-size:clamp(28px,6vw,54px);
+    letter-spacing:6px;
+    margin:0 0 4px;
+    background:linear-gradient(90deg,var(--gold),var(--pink),var(--cyan),var(--gold));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    text-shadow:0 0 30px rgba(244,197,66,0.25);
+  }
+  .sub{
+    text-align:center;
+    color:var(--gold-soft);
+    font-size:14px;
+    letter-spacing:2px;
+    margin-bottom:28px;
+    opacity:0.85;
+  }
+  .tabs{
+    display:flex;
+    justify-content:center;
+    gap:8px;
+    margin-bottom:28px;
+    flex-wrap:wrap;
+  }
+  .tab-btn{
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(244,197,66,0.4);
+    color:#fff;
+    padding:10px 22px;
+    border-radius:999px;
+    font-size:14px;
+    cursor:pointer;
+    transition:all .2s;
+    font-weight:600;
+    letter-spacing:0.5px;
+  }
+  .tab-btn.active{
+    background:var(--gold);
+    color:var(--ink);
+    border-color:var(--gold);
+  }
+  .panel{display:none; max-width:900px; margin:0 auto;}
+  .panel.active{display:block;}
+
+  /* MC CALLER PANEL */
+  .caller-wrap{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:24px;
+  }
+  .current-number{
+    width:220px;height:220px;
+    border-radius:50%;
+    background:radial-gradient(circle at 30% 30%, #fff8e0, var(--gold) 60%, #d99a1c);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    color:var(--ink);
+    box-shadow:0 0 0 8px rgba(244,197,66,0.15), 0 20px 60px rgba(0,0,0,0.4);
+    font-weight:800;
+  }
+  .current-number .letter{
+    font-size:20px;
+    letter-spacing:4px;
+    opacity:0.6;
+  }
+  .current-number .num{
+    font-size:80px;
+    line-height:1;
+  }
+  .draw-btn{
+    background:linear-gradient(90deg,var(--pink),#ff8fc2);
+    border:none;
+    color:#fff;
+    font-size:20px;
+    font-weight:700;
+    letter-spacing:2px;
+    padding:16px 48px;
+    border-radius:999px;
+    cursor:pointer;
+    box-shadow:0 10px 30px rgba(255,95,162,0.4);
+    transition:transform .15s;
+  }
+  .draw-btn:active{transform:scale(0.96);}
+  .draw-btn:disabled{opacity:0.4; cursor:not-allowed;}
+  .reset-btn{
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.35);
+    color:#fff;
+    padding:8px 18px;
+    border-radius:999px;
+    cursor:pointer;
+    font-size:13px;
+  }
+  .board{
+    width:100%;
+    display:grid;
+    grid-template-columns:repeat(15,1fr);
+    gap:4px;
+    margin-top:8px;
+  }
+  .board-col-label{
+    grid-column:span 15;
+    display:grid;
+    grid-template-columns:repeat(15,1fr);
+    gap:4px;
+    margin-bottom:2px;
+  }
+  .col-b{color:var(--pink);font-weight:800;text-align:center;font-size:12px;}
+  .cell{
+    aspect-ratio:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:rgba(255,255,255,0.06);
+    border-radius:6px;
+    font-size:12px;
+    color:rgba(255,255,255,0.55);
+    font-weight:600;
+  }
+  .cell.called{
+    background:var(--gold);
+    color:var(--ink);
+    box-shadow:0 0 10px rgba(244,197,66,0.6);
+  }
+  .history{
+    text-align:center;
+    font-size:13px;
+    color:var(--gold-soft);
+    margin-top:4px;
+    min-height:20px;
+  }
+
+  /* CARD PANEL */
+  .card-controls{
+    display:flex;
+    gap:12px;
+    justify-content:center;
+    align-items:center;
+    flex-wrap:wrap;
+    margin-bottom:24px;
+  }
+  .card-controls input{
+    width:70px;
+    padding:8px;
+    border-radius:8px;
+    border:1px solid rgba(255,255,255,0.3);
+    background:rgba(255,255,255,0.08);
+    color:#fff;
+    text-align:center;
+    font-size:15px;
+  }
+  .gen-btn, .print-btn{
+    background:var(--cyan);
+    border:none;
+    color:var(--ink);
+    font-weight:700;
+    padding:10px 22px;
+    border-radius:999px;
+    cursor:pointer;
+    letter-spacing:0.5px;
+  }
+  .print-btn{background:var(--gold);}
+  .cards-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+    gap:20px;
+  }
+  .bingo-card{
+    background:var(--card-bg);
+    border-radius:14px;
+    padding:14px;
+    color:var(--ink);
+    box-shadow:0 10px 30px rgba(0,0,0,0.35);
+  }
+  .card-title{
+    text-align:center;
+    font-size:12px;
+    letter-spacing:2px;
+    color:#8a7a3a;
+    margin-bottom:8px;
+    font-weight:700;
+  }
+  .card-header{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:4px;
+    margin-bottom:4px;
+  }
+  .card-header div{
+    text-align:center;
+    font-weight:800;
+    font-size:18px;
+    color:var(--pink);
+  }
+  .card-body{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:4px;
+  }
+  .card-body div{
+    aspect-ratio:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#f1e6c8;
+    border-radius:6px;
+    font-weight:700;
+    font-size:15px;
+  }
+  .card-body div.free{
+    background:var(--gold);
+    font-size:11px;
+    letter-spacing:1px;
+    text-align:center;
+    line-height:1.2;
+  }
+  .rules{
+    max-width:700px;
+    margin:0 auto 30px;
+    background:rgba(255,255,255,0.06);
+    border-radius:14px;
+    padding:20px 24px;
+    font-size:14px;
+    line-height:1.7;
+  }
+  .rules h3{margin-top:0; color:var(--gold-soft); letter-spacing:1px;}
+  .rules .jp{color:var(--cyan); opacity:0.9;}
+
+  @media print{
+    body{background:#fff; color:#000;}
+    h1,.sub,.tabs,.rules,#panel-caller{display:none !important;}
+    .bingo-card{break-inside:avoid; box-shadow:none; border:1px solid #ccc;}
+  }
+</style>
+</head>
+<body>
+
+<h1>B I N G O</h1>
+<div class="sub">GALA DINNER 2026 ・ ギャラディナー</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="caller">🎤 MC quay số / 番号を回す</button>
+  <button class="tab-btn" data-tab="cards">🎫 In thẻ Bingo / ビンゴカード印刷</button>
+</div>
+
+<div class="rules">
+  <h3>Cách chơi / 遊び方</h3>
+  Mỗi người chơi có 1 thẻ Bingo gồm 25 số (5x5), ô giữa là ô miễn phí (FREE).
+  MC bốc số ngẫu nhiên và đọc to, người chơi đánh dấu số trùng trên thẻ của mình.
+  Ai có đủ 5 số thẳng hàng (ngang, dọc hoặc chéo) trước tiên thì hô to "BINGO!" và thắng.
+  <br><br>
+  <span class="jp">
+  各プレイヤーは25マス(5×5)のビンゴカードを持ちます。中央は「FREE」マスです。
+  司会者がランダムに数字を引いて読み上げ、プレイヤーはカード上の一致する数字にマークします。
+  縦・横・斜めのいずれかで5つ揃ったら「ビンゴ!」と叫んだ人が勝ちです。
+  </span>
+</div>
+
+<div class="panel active" id="panel-caller">
+  <div class="caller-wrap">
+    <div class="current-number" id="currentNumber">
+      <div class="letter">SẴN SÀNG</div>
+      <div class="num">?</div>
+    </div>
+    <div style="display:flex; gap:12px;">
+      <button class="draw-btn" id="drawBtn">QUAY SỐ / 番号を引く</button>
+      <button class="reset-btn" id="resetBtn">Làm lại / リセット</button>
+    </div>
+    <div class="history" id="historyText">Đã quay: 0 / 75 số</div>
+    <div class="board" id="board"></div>
+  </div>
+</div>
+
+<div class="panel" id="panel-cards">
+  <div class="card-controls">
+    <label style="font-size:14px;">Số lượng thẻ / カード枚数:</label>
+    <input type="number" id="cardCount" value="8" min="1" max="60">
+    <button class="gen-btn" id="genBtn">Tạo thẻ mới / 作成</button>
+    <button class="print-btn" id="printBtn">🖨️ In / 印刷</button>
+  </div>
+  <div class="cards-grid" id="cardsGrid"></div>
+</div>
+
+<script>
+// ---------- Tabs ----------
+const tabBtns = document.querySelectorAll('.tab-btn');
+const panels = {caller: document.getElementById('panel-caller'), cards: document.getElementById('panel-cards')};
+tabBtns.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    tabBtns.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    Object.values(panels).forEach(p=>p.classList.remove('active'));
+    panels[btn.dataset.tab].classList.add('active');
+  });
+});
+
+// ---------- Caller board ----------
+const letters = ['B','I','N','G','O'];
+const board = document.getElementById('board');
+let called = [];
+let remaining = [];
+
+function buildBoard(){
+  board.innerHTML = '';
+  for(let col=0; col<5; col++){
+    const start = col*15+1;
+    for(let n=start; n<start+15; n++){
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.id = 'cell-'+n;
+      cell.textContent = n;
+      board.appendChild(cell);
+    }
+  }
+}
+buildBoard();
+
+function letterForNumber(n){
+  return letters[Math.floor((n-1)/15)];
+}
+
+function resetGame(){
+  called = [];
+  remaining = Array.from({length:75}, (_,i)=>i+1);
+  document.querySelectorAll('.cell').forEach(c=>c.classList.remove('called'));
+  document.getElementById('currentNumber').innerHTML = '<div class="letter">SẴN SÀNG</div><div class="num">?</div>';
+  document.getElementById('historyText').textContent = 'Đã quay: 0 / 75 số';
+  document.getElementById('drawBtn').disabled = false;
+}
+resetGame();
+
+document.getElementById('drawBtn').addEventListener('click', ()=>{
+  if(remaining.length === 0){
+    document.getElementById('drawBtn').disabled = true;
+    return;
+  }
+  const idx = Math.floor(Math.random()*remaining.length);
+  const n = remaining.splice(idx,1)[0];
+  called.push(n);
+  const cell = document.getElementById('cell-'+n);
+  if(cell) cell.classList.add('called');
+  document.getElementById('currentNumber').innerHTML =
+    '<div class="letter">'+letterForNumber(n)+'</div><div class="num">'+n+'</div>';
+  document.getElementById('historyText').textContent = 'Đã quay: '+called.length+' / 75 số  ・  Gần nhất: '+called.slice(-8).map(x=>letterForNumber(x)+x).join(', ');
+  if(remaining.length===0){ document.getElementById('drawBtn').disabled = true; }
+});
+
+document.getElementById('resetBtn').addEventListener('click', resetGame);
+
+// ---------- Card generator ----------
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  return arr;
+}
+
+function makeCard(){
+  const cols = [];
+  for(let c=0;c<5;c++){
+    const start = c*15+1;
+    const pool = Array.from({length:15}, (_,i)=>start+i);
+    cols.push(shuffle(pool).slice(0,5));
+  }
+  return cols; // cols[c][r]
+}
+
+function renderCards(count){
+  const grid = document.getElementById('cardsGrid');
+  grid.innerHTML = '';
+  for(let i=1;i<=count;i++){
+    const cols = makeCard();
+    const card = document.createElement('div');
+    card.className = 'bingo-card';
+
+    const title = document.createElement('div');
+    title.className = 'card-title';
+    title.textContent = 'THẺ SỐ / カード No. ' + i;
+    card.appendChild(title);
+
+    const header = document.createElement('div');
+    header.className = 'card-header';
+    letters.forEach(l=>{
+      const d = document.createElement('div');
+      d.textContent = l;
+      header.appendChild(d);
+    });
+    card.appendChild(header);
+
+    const body = document.createElement('div');
+    body.className = 'card-body';
+    for(let r=0;r<5;r++){
+      for(let c=0;c<5;c++){
+        const cell = document.createElement('div');
+        if(r===2 && c===2){
+          cell.classList.add('free');
+          cell.textContent = 'FREE';
+        } else {
+          cell.textContent = cols[c][r];
+        }
+        body.appendChild(cell);
+      }
+    }
+    card.appendChild(body);
+    grid.appendChild(card);
+  }
+}
+
+document.getElementById('genBtn').addEventListener('click', ()=>{
+  const count = Math.max(1, Math.min(60, parseInt(document.getElementById('cardCount').value)||8));
+  renderCards(count);
+});
+document.getElementById('printBtn').addEventListener('click', ()=>window.print());
+
+renderCards(8);
+</script>
+</body>
+</html>
